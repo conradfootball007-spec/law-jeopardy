@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Law School Jeopardy</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            background: #0a0a5c;
+            font-family: 'Courier New', monospace;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            color: #fff;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        #gameContainer {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        #header {
+            background: #0a0a3a;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid #DAA520;
+            flex-shrink: 0;
+        }
+        #header h1 {
+            color: #DAA520;
+            font-size: 20px;
+            letter-spacing: 2px;
+        }
+        #scoreDisplay {
+            color: #DAA520;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        /* Board */
+        #board {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 4px;
+            padding: 4px;
+            min-height: 0;
+        }
+
+        .category-header {
+            background: #0a0a3a;
+            border: 2px solid #DAA520;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 6px 4px;
+            color: #fff;
+            font-size: 11px;
+            font-weight: bold;
+            line-height: 1.2;
+            text-transform: uppercase;
+        }
+
+        .cell {
+            background: #1a1a8c;
+            border: 2px solid #2a2aac;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+            font-size: 22px;
+            font-weight: bold;
+            color: #DAA520;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        }
+        .cell:hover { background: #2a2aac; transform: scale(1.02); }
+        .cell:active { transform: scale(0.98); }
+        .cell.used {
+            background: #0a0a3a;
+            border-color: #1a1a4a;
+            color: #333;
+            cursor: default;
+            pointer-events: none;
+        }
+
+        /* Question overlay */
+        #questionOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.92);
+            z-index: 50;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        #questionOverlay.show { display: flex; }
+
+        #qCategory {
+            color: #DAA520;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 4px;
+        }
+        #qValue {
+            color: #DAA520;
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 16px;
+        }
+        #qText {
+            color: #fff;
+            font-size: 16px;
+            text-align: center;
+            max-width: 700px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+        #qTimer {
+            color: #DAA520;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 16px;
+        }
+        #qTimer.urgent { color: #FF4444; }
+        #qAnswers {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 100%;
+            max-width: 650px;
+        }
+        .answer-btn {
+            background: #1a1a5c;
+            color: #fff;
+            border: 2px solid #3a3aac;
+            padding: 12px 18px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .answer-btn:hover { background: #2a2a7c; border-color: #DAA520; }
+        .answer-btn.correct { background: #1a5c1a; border-color: #4CAF50; }
+        .answer-btn.wrong { background: #5c1a1a; border-color: #FF4444; }
+
+        #qResult {
+            color: #fff;
+            font-size: 15px;
+            margin-top: 14px;
+            text-align: center;
+            max-width: 650px;
+            line-height: 1.4;
+            min-height: 20px;
+        }
+
+        /* Daily Double */
+        #dailyDoubleOverlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 55;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        #dailyDoubleOverlay.show { display: flex; }
+        #dailyDoubleOverlay h2 {
+            color: #DAA520;
+            font-size: 36px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 8px rgba(218,165,32,0.5);
+            animation: ddPulse 0.8s ease-in-out infinite alternate;
+        }
+        @keyframes ddPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.08); }
+        }
+        #dailyDoubleOverlay p {
+            color: #ccc;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        #wagerInput {
+            background: #1a1a5c;
+            border: 2px solid #DAA520;
+            color: #DAA520;
+            font-family: 'Courier New', monospace;
+            font-size: 24px;
+            text-align: center;
+            width: 150px;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+        #wagerInput:focus { outline: none; border-color: #fff; }
+        #wagerError {
+            color: #FF4444;
+            font-size: 12px;
+            margin-bottom: 10px;
+            min-height: 16px;
+        }
+        .wager-btn {
+            background: #DAA520;
+            color: #111;
+            border: none;
+            padding: 10px 30px;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .wager-btn:hover { background: #f0c040; }
+
+        /* Start / End screens */
+        .screen-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(10,10,60,0.97);
+            z-index: 60;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .screen-overlay.show { display: flex; }
+        .screen-overlay h1 {
+            color: #DAA520;
+            font-size: 32px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .screen-overlay p {
+            color: #ccc;
+            font-size: 14px;
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 1.6;
+        }
+        .screen-overlay .stats {
+            color: #DAA520;
+            font-size: 16px;
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 2;
+        }
+        .play-btn {
+            background: #DAA520;
+            color: #111;
+            border: none;
+            padding: 14px 50px;
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            letter-spacing: 1px;
+        }
+        .play-btn:hover { background: #f0c040; }
+
+        /* Mobile */
+        @media (max-width: 700px) {
+            #header h1 { font-size: 14px; }
+            #scoreDisplay { font-size: 14px; }
+            .category-header { font-size: 9px; padding: 4px 2px; }
+            .cell { font-size: 16px; }
+            #qText { font-size: 13px; }
+            .answer-btn { font-size: 12px; padding: 10px 12px; }
+            #qValue { font-size: 22px; }
+            #qResult { font-size: 12px; }
+            .screen-overlay h1 { font-size: 24px; }
+        }
+        @media (max-width: 420px) {
+            .category-header { font-size: 7px; }
+            .cell { font-size: 14px; }
+            #qText { font-size: 11px; }
+            .answer-btn { font-size: 10px; padding: 8px 8px; }
+            #header { padding: 6px 10px; }
+            #board { gap: 2px; padding: 2px; }
+        }
+    </style>
+</head>
+<body>
+<div id="gameContainer">
+    <div id="header">
+        <h1>LAW SCHOOL JEOPARDY</h1>
+        <div id="scoreDisplay">$0</div>
+    </div>
+    <div id="board"></div>
+</div>
+
+<!-- Start screen -->
+<div id="startScreen" class="screen-overlay show">
+    <h1>LAW SCHOOL JEOPARDY</h1>
+    <p>Test your knowledge across 5 categories of property law.<br>
+    Pick a category and dollar amount.<br>
+    Answer correctly to earn points. Wrong answers lose points.<br>
+    Watch out for the Daily Double!</p>
+    <button class="play-btn" onclick="startGame()">PLAY</button>
+</div>
+
+<!-- End screen -->
+<div id="endScreen" class="screen-overlay">
+    <h1>FINAL SCORE</h1>
+    <div class="stats" id="endStats"></div>
+    <button class="play-btn" onclick="startGame()">PLAY AGAIN</button>
+</div>
+
+<!-- Question overlay -->
+<div id="questionOverlay">
+    <div id="qCategory"></div>
+    <div id="qValue"></div>
+    <div id="qText"></div>
+    <div id="qTimer">30</div>
+    <div id="qAnswers"></div>
+    <div id="qResult"></div>
+</div>
+
+<!-- Daily Double -->
+<div id="dailyDoubleOverlay">
+    <h2>DAILY DOUBLE!</h2>
+    <p>How much will you wager?</p>
+    <input type="number" id="wagerInput" min="0" value="500" />
+    <div id="wagerError"></div>
+    <button class="wager-btn" onclick="submitWager()">WAGER</button>
+</div>
+
+<script>
+// ============== QUESTION BANK ==============
+const ALL_QUESTIONS = [
+    // EASEMENTS
+    { cat: "Easements", diff: 1, q: "An easement appurtenant must involve at least how many pieces of land?", options: ["Three — a dominant, servient, and neutral estate", "Two — a dominant estate and a servient estate", "One — only the dominant estate", "One — only the servient estate"], correct: 1 },
+    { cat: "Easements", diff: 1, q: "The servient estate is best defined as:", options: ["The land that is burdened by the easement", "Any land adjacent to a public road", "The land owned by the easement holder", "The land that benefits from the easement"], correct: 0 },
+    { cat: "Easements", diff: 1, q: "The most common kind of easement appurtenant is:", options: ["A right-of-way for access to a public road or body of water", "A utility easement for power lines", "A negative easement for light", "A conservation easement"], correct: 0 },
+    { cat: "Easements", diff: 1, q: "What is the minimum number of land tracts necessary for an easement appurtenant?", options: ["Two", "Three", "There is no minimum", "One"], correct: 0 },
+    { cat: "Easements", diff: 2, q: "Which best describes an easement in gross?", options: ["An easement that can only be created by express grant", "An easement that requires both a dominant and servient estate", "An easement that benefits a specific piece of land", "An easement that benefits a specified individual or business rather than land"], correct: 3 },
+    { cat: "Easements", diff: 2, q: "If a grant is ambiguous as to appurtenant or in gross, most courts construe it as:", options: ["Void for vagueness", "A license rather than an easement", "An easement appurtenant", "An easement in gross"], correct: 2 },
+    { cat: "Easements", diff: 2, q: "A purchaser of the servient estate is bound by an easement only when:", options: ["The purchaser has notice (actual, constructive, or inquiry) at the time of purchase", "The easement has been in existence for more than 20 years", "The easement is mentioned in their deed", "The dominant estate holder gives written consent"], correct: 0 },
+    { cat: "Easements", diff: 2, q: "Implied easements by prior use are classified as:", options: ["Easements appurtenant", "Negative easements", "Licenses", "Easements in gross"], correct: 0 },
+    { cat: "Easements", diff: 3, q: "Under the traditional rule, the benefit of an easement in gross:", options: ["Cannot be conveyed unless the servient estate holder expressly permits transfer", "Automatically transfers with the servient estate", "Is freely transferable without restriction", "Can only be transferred by will"], correct: 0 },
+    { cat: "Easements", diff: 3, q: "An express easement must comply with the Statute of Frauds, which requires:", options: ["An oral agreement witnessed by two people", "Recording in the county courthouse within 30 days", "A writing signed by the party whose land is subject to the easement", "Approval by a court of equity"], correct: 2 },
+    { cat: "Easements", diff: 3, q: "Which is NOT a requirement for an easement implied by prior use?", options: ["The use was reasonably necessary after severance", "The easement must be in writing for the Statute of Frauds", "The estates were previously under common ownership", "The use was apparent and continuous before severance"], correct: 1 },
+    { cat: "Easements", diff: 3, q: "Must an easement implied by prior use be in writing for the Statute of Frauds?", options: ["No, but only if it lasts less than one year", "No, because it is created by operation of law", "Yes, unless the parties agree otherwise", "Yes, all easements must be in writing"], correct: 1 },
+    { cat: "Easements", diff: 4, q: "The key difference between a quasi-easement and an easement implied by prior use is:", options: ["A quasi-easement is always negative", "A quasi-easement exists before severance; an implied easement exists after", "A quasi-easement requires a writing", "A quasi-easement benefits land; an implied easement benefits a person"], correct: 1 },
+    { cat: "Easements", diff: 4, q: "An easement by necessity requires all EXCEPT:", options: ["The necessity must exist at the time of severance", "There must have been prior use before severance", "The parcels must have been under common ownership", "The necessity must be strict rather than merely reasonable"], correct: 1 },
+    { cat: "Easements", diff: 4, q: "The key difference between an easement and a profit is:", options: ["An easement is always appurtenant; a profit is always in gross", "An easement allows entry; a profit allows taking something from the land", "An easement runs with the land; a profit does not", "An easement requires a writing; a profit does not"], correct: 1 },
+    { cat: "Easements", diff: 5, q: "Negative easements differ from affirmative easements in that negative easements:", options: ["Cannot be created by prescription and are limited to four traditional types", "Do not require a servient estate", "Can be created by prescription", "Are more common than affirmative easements"], correct: 0 },
+    { cat: "Easements", diff: 5, q: "The three most common disputes about an existing easement concern:", options: ["Creation method, assignability, and subdivision", "Price paid, duration, and recording status", "Zoning compliance, tax liability, and insurance", "Type (appurtenant vs. in gross), scope, and whether it has been terminated"], correct: 3 },
+    { cat: "Easements", diff: 5, q: "Which is NOT a recognized method of creating an easement?", options: ["By adverse possession of the servient estate", "By express grant in a deed or will", "By prescription", "Implied by necessity"], correct: 0 },
+
+    // COVENANTS
+    { cat: "Covenants", diff: 1, q: "Horizontal privity exists when:", options: ["Two neighbors make promises without any property transfer", "The covenant is recorded in the courthouse", "The covenant accompanies a transfer of an interest in land between the original parties", "A successor takes the entire estate of the original party"], correct: 2 },
+    { cat: "Covenants", diff: 1, q: "For the burden of a real covenant to run, vertical privity requires the successor:", options: ["Be a blood relative of the promisor", "Purchase the property at fair market value", "Acquire any legal interest in the land", "Succeed to the entire estate held by the original promisor"], correct: 3 },
+    { cat: "Covenants", diff: 2, q: "Under the traditional approach, which element is required for a real covenant but NOT for an equitable servitude?", options: ["Notice", "Intent to bind successors", "Horizontal privity", "Touch and concern"], correct: 2 },
+    { cat: "Covenants", diff: 2, q: "For a burden to 'touch and concern' the land, the covenant must:", options: ["Physically cross the boundary between two parcels", "Be recorded in the county courthouse", "Have been created by a grantor-grantee transaction", "Closely relate to the use or value of the burdened land"], correct: 3 },
+    { cat: "Covenants", diff: 3, q: "A promise to pay money can 'touch and concern' the land when:", options: ["The amount exceeds $10,000", "The payment is a one-time lump sum", "The promise is made orally", "The money is used in connection with the land, such as HOA dues"], correct: 3 },
+    { cat: "Covenants", diff: 3, q: "Walter sells half his land to Thomas with a recorded covenant not to build a brick house. It runs because:", options: ["The covenant was oral and witnessed", "Brick houses violate zoning laws", "All requirements are met: writing, intent, horizontal privity, touch and concern", "Thomas signed a non-compete agreement"], correct: 2 },
+    { cat: "Covenants", diff: 3, q: "Jackson and Jolene get an easement from Huck and covenant to build walls. Horizontal privity exists due to:", options: ["The covenant accompanying a conveyance of an interest in land (the easement)", "The covenant being recorded", "The parties being neighbors", "All parties signing the same document"], correct: 0 },
+    { cat: "Covenants", diff: 4, q: "Peter agrees to build a house on land he sold to Rodney. This likely does NOT bind Peter's successors because:", options: ["Rodney didn't pay adequate consideration", "The house is on Rodney's land so it doesn't touch and concern Peter's retained land", "There was no horizontal privity", "It was not in writing"], correct: 1 },
+    { cat: "Covenants", diff: 4, q: "Nancy assigns her lease to Ted. InGenuity can recover damages from Ted because:", options: ["Ted had no notice of the covenant", "Both horizontal privity (lease) and vertical privity (assignment) are satisfied", "Ted has only a sublease", "Equitable servitudes don't require privity"], correct: 1 },
+    { cat: "Covenants", diff: 4, q: "An HOA fee obligation runs with the land even though it's a money payment because:", options: ["HOA fees are exempt from touch and concern", "The fees maintain common areas that enhance property value", "The obligation is negative", "HOA fees are imposed by statute"], correct: 1 },
+    { cat: "Covenants", diff: 5, q: "Cindy and Price agree to share pumpkin patch costs. No property conveyed. Price's successors are NOT bound because:", options: ["No privity of estate — no property was conveyed", "The agreement was not recorded", "The agreement doesn't touch and concern the land", "Pumpkin patches cannot be the subject of covenants"], correct: 0 },
+    { cat: "Covenants", diff: 5, q: "Sammy sues Victor for damages for violating a residential-only restriction after the area goes commercial. Changed conditions are:", options: ["Irrelevant because damages is an action at law where changed conditions don't apply", "Relevant because they terminate the covenant", "Relevant because they show it's unreasonable", "Irrelevant because the covenant was recorded"], correct: 0 },
+    { cat: "Covenants", diff: 5, q: "Sarah's lessee Garrett violates a no-commercial-use covenant. Wilson (life tenant) cannot recover damages from Garrett because:", options: ["The covenant doesn't touch and concern", "Wilson lacks standing as a life tenant", "Garrett has only a lease, not the entire estate — burden doesn't run", "There was no horizontal privity"], correct: 2 },
+
+    // EQUITABLE SERVITUDES
+    { cat: "Eq. Servitudes", diff: 1, q: "An equitable servitude differs from a real covenant primarily in that:", options: ["A servitude is enforceable by injunction; a covenant by damages at law", "A servitude can only restrict land use", "A servitude requires horizontal privity", "A servitude must be in writing but a covenant need not be"], correct: 0 },
+    { cat: "Eq. Servitudes", diff: 1, q: "The mnemonic 'TIN' for equitable servitudes stands for:", options: ["Tenancy, Injunction, Nuisance", "Touch and concern, Intent, Notice", "Transfer, Implied grant, Necessity", "Title, Interest, Negotiation"], correct: 1 },
+    { cat: "Eq. Servitudes", diff: 2, q: "For the benefit of an equitable servitude to run, which is NOT required?", options: ["The promise touches and concerns the land", "Horizontal privity between the original parties", "A promise in writing", "Intent that the promise benefit successors"], correct: 1 },
+    { cat: "Eq. Servitudes", diff: 2, q: "For the burden of an equitable servitude to run, which is NOT required?", options: ["Intent to burden successors", "Full vertical privity", "Touch and concern", "A promise in writing"], correct: 1 },
+    { cat: "Eq. Servitudes", diff: 2, q: "Inquiry notice for an equitable servitude is established when:", options: ["The grantor verbally informs the grantee", "The servitude appears in the chain of title", "The grantee's attorney conducts a title search", "The physical appearance of the neighborhood suggests a common plan"], correct: 3 },
+    { cat: "Eq. Servitudes", diff: 3, q: "The implied reciprocal servitude is unique because it is the one exception to which requirement?", options: ["Touch and concern", "Notice", "The writing requirement", "Intent"], correct: 2 },
+    { cat: "Eq. Servitudes", diff: 3, q: "An implied reciprocal servitude requires all EXCEPT:", options: ["A common plan from the beginning", "It must be a negative restriction", "The restriction must appear in the burdened lot's deed", "The owner must have notice"], correct: 2 },
+    { cat: "Eq. Servitudes", diff: 3, q: "How does an implied reciprocal servitude bind a lot owner whose deed contains no restriction?", options: ["Through adverse possession", "It cannot — restrictions must be in the deed", "Through inquiry notice from the uniform character of the neighborhood", "Through eminent domain"], correct: 2 },
+    { cat: "Eq. Servitudes", diff: 4, q: "The most important difference between an equitable servitude and a real covenant is:", options: ["An equitable servitude does not require horizontal or vertical privity", "An equitable servitude requires a writing; a real covenant does not", "An equitable servitude cannot touch and concern land", "A real covenant is enforceable by injunction"], correct: 0 },
+    { cat: "Eq. Servitudes", diff: 4, q: "If C builds violating a recorded height restriction, D (successor) can:", options: ["Both recover damages and enjoin the construction", "Only get an injunction", "Only recover damages", "Neither"], correct: 0 },
+    { cat: "Eq. Servitudes", diff: 4, q: "An equitable servitude differs from a real covenant in all ways EXCEPT:", options: ["It does not require privity", "It does not require intent to bind successors", "It has less stringent requirements", "It is enforceable by injunction rather than damages"], correct: 1 },
+    { cat: "Eq. Servitudes", diff: 5, q: "Which is NOT a ground for refusing to enforce an equitable servitude?", options: ["The purpose is contrary to public policy", "The servitude was created less than 5 years ago", "Abandonment by the beneficiary", "Changed conditions making the restriction oppressive"], correct: 1 },
+    { cat: "Eq. Servitudes", diff: 5, q: "A non-compete covenant between neighboring landowners (strangers to title) is enforceable as an equitable servitude because:", options: ["Non-competes touch and concern both properties, and no privity is needed", "The payment created horizontal privity", "Non-competes are exempt from recording", "Non-competes are always enforceable regardless of privity"], correct: 0 },
+    { cat: "Eq. Servitudes", diff: 5, q: "Toby leases a vending machine with restrictive covenants. Virginia returns it. Toby's injunction fails because:", options: ["Marcus didn't assign the entire lease", "The benefit is 'in gross' — personal to Toby, doesn't touch and concern land", "The covenant wasn't in writing", "Virginia lacked notice"], correct: 1 },
+
+    // LANDLORD-TENANT
+    { cat: "Landlord-Tenant", diff: 1, q: "Which factor distinguishes a lease from an easement?", options: ["A lease is always in writing; an easement never is", "A lease is for a fixed term; an easement is perpetual", "A lease benefits land; an easement benefits a person", "A lease gives exclusive possession; an easement gives the right merely to use"], correct: 3 },
+    { cat: "Landlord-Tenant", diff: 1, q: "When a lease is silent as to assignment and subleasing, the tenant:", options: ["May sublease but not assign", "Cannot assign or sublease without consent", "May assign but not sublease", "May freely assign or sublease"], correct: 3 },
+    { cat: "Landlord-Tenant", diff: 2, q: "Under the modern view, when a landlord materially breaches habitability, the tenant:", options: ["Must continue paying rent", "Automatically receives title", "Must file a separate lawsuit first", "May be excused from paying rent because covenants are dependent"], correct: 3 },
+    { cat: "Landlord-Tenant", diff: 2, q: "A lease prohibits 'any assignment.' Gwen transfers for 3 of 4 remaining years. This is:", options: ["A breach because it's an assignment", "Not a breach because prohibitions are unenforceable", "Not a breach because it's a sublease, and the prohibition covers only assignments", "A breach because all transfers are prohibited"], correct: 2 },
+    { cat: "Landlord-Tenant", diff: 2, q: "A security deposit must be returned in full when:", options: ["The tenant has lived there more than one year", "The premises are in pristine condition and rent is current", "The tenant gives 30 days' notice", "The landlord sells the property"], correct: 1 },
+    { cat: "Landlord-Tenant", diff: 3, q: "A landlord voluntarily repairs a staircase negligently, causing injury. The landlord is liable because:", options: ["The lease required repairs", "Landlords are strictly liable", "The tenant assumed the risk", "When a landlord undertakes a repair, even voluntarily, he must use reasonable care"], correct: 3 },
+    { cat: "Landlord-Tenant", diff: 3, q: "A lease restricts use to operating a bar. After Prohibition, the tenant:", options: ["Must continue paying rent", "Can sue the government", "Is excused under supervening illegality", "Must find an alternative use"], correct: 2 },
+    { cat: "Landlord-Tenant", diff: 3, q: "Both landlord and tenant intend an illegal purpose. The lease is:", options: ["Enforceable only by the landlord", "Unenforceable — neither party can use the courts", "Enforceable because they agreed", "Voidable at the landlord's option"], correct: 1 },
+    { cat: "Landlord-Tenant", diff: 4, q: "Cody's apartment is made uninhabitable by landlord's noise. Implied warranty is better than constructive eviction because:", options: ["It applies to commercial leases", "It doesn't require Cody to move out", "It doesn't require proving fault", "It pays higher damages"], correct: 1 },
+    { cat: "Landlord-Tenant", diff: 4, q: "Mark leases commercial space and withholds rent claiming breach of implied warranty of habitability. Mark loses because:", options: ["The implied warranty applies to residential leases only", "The warranty only covers structural defects", "The problem is not severe enough", "Mark didn't give proper notice"], correct: 0 },
+    { cat: "Landlord-Tenant", diff: 4, q: "A landlord breaches a non-compete clause in Catherine's lease. Catherine can do all EXCEPT:", options: ["Unilaterally raise her rent to compensate", "Stay and sue for lost profits", "Seek an injunction against the competitor", "Move out and sue for damages"], correct: 0 },
+    { cat: "Landlord-Tenant", diff: 5, q: "A tenant claims he'll open a bookstore but opens an adult movie store. The landlord may:", options: ["Rescind the lease due to misrepresentation", "Do nothing", "Only sue for additional rent", "Evict only after a court hearing"], correct: 0 },
+    { cat: "Landlord-Tenant", diff: 5, q: "Jacob falls through a rotted step on a common staircase. Carol (landlord) is liable because:", options: ["Only if she knew about the defect", "She is immune — tenant took 'as is'", "She is immune unless Jacob is a minor", "Landlords must inspect and maintain common areas"], correct: 3 },
+    { cat: "Landlord-Tenant", diff: 5, q: "A landlord doesn't know about a cracked sewage pipe discoverable by inspection. When it injures the tenant:", options: ["Tenant had insurance", "Pipe was installed before tenant moved in", "Landlords are strictly liable", "Implied warranty was violated and landlord is liable in tort"], correct: 3 },
+
+    // FIXTURES
+    { cat: "Fixtures", diff: 1, q: "Thomas installs a stained-glass window and agrees in writing he can remove it. The window is:", options: ["A fixture because it's incorporated", "Removable because an express agreement controls", "A fixture because the landlord decides", "Removable only if Thomas pays fair market value"], correct: 1 },
+    { cat: "Fixtures", diff: 2, q: "Leonard paints directly on cement in a way that makes removal nearly impossible. The painting is probably:", options: ["A fixture because of extreme incorporation and damage removal would cause", "A chattel because it has artistic value", "Neither a chattel nor a fixture", "A chattel because Leonard is the fee simple owner"], correct: 0 },
+    { cat: "Fixtures", diff: 3, q: "Tenants build a cinderblock bridge on leased land. Under modern rules, they can remove it if:", options: ["They get a court order", "The bridge has been there less than one year", "It isn't firmly incorporated, they repair damage, and remove before lease ends", "They pay the landlord fair market value"], correct: 2 },
+    { cat: "Fixtures", diff: 4, q: "Brandon removes workbenches firmly attached to leased warehouse walls. Brandon wins because:", options: ["The items had depreciated", "The items were not attached", "The lease expressly permitted removal", "They are trade fixtures — deemed chattels if removable without serious damage"], correct: 3 },
+    { cat: "Fixtures", diff: 5, q: "A grantor's retention of a deed creates:", options: ["A rebuttable presumption that delivery has NOT occurred", "Automatic transfer of title", "A void deed", "An irrebuttable presumption that delivery occurred"], correct: 0 },
+];
+
+const CATEGORIES = ["Easements", "Covenants", "Eq. Servitudes", "Landlord-Tenant", "Fixtures"];
+const VALUES = [200, 400, 600, 800, 1000];
+
+// ============== GAME STATE ==============
+let gameState = null;
+
+function buildBoard() {
+    const board = {};
+    CATEGORIES.forEach(cat => {
+        const catQs = ALL_QUESTIONS.filter(q => q.cat === cat);
+        board[cat] = [];
+        VALUES.forEach((val, i) => {
+            const diff = i + 1;
+            const pool = catQs.filter(q => q.diff === diff);
+            if (pool.length > 0) {
+                const q = pool[Math.floor(Math.random() * pool.length)];
+                board[cat].push({ ...q, value: val, used: false });
+            } else {
+                // Fallback: pick any unused from this category
+                const fallback = catQs[Math.floor(Math.random() * catQs.length)];
+                board[cat].push({ ...fallback, value: val, used: false });
+            }
+        });
+    });
+
+    // Set 2 random Daily Doubles
+    let ddCount = 0;
+    while (ddCount < 2) {
+        const cat = CATEGORIES[Math.floor(Math.random() * CATEGORIES.length)];
+        const row = 1 + Math.floor(Math.random() * 4); // not the $200 row
+        if (!board[cat][row].dailyDouble) {
+            board[cat][row].dailyDouble = true;
+            ddCount++;
+        }
+    }
+
+    return board;
+}
+
+function startGame() {
+    document.getElementById('startScreen').classList.remove('show');
+    document.getElementById('endScreen').classList.remove('show');
+
+    gameState = {
+        board: buildBoard(),
+        score: 0,
+        correct: 0,
+        wrong: 0,
+        totalAnswered: 0,
+        cellsRemaining: CATEGORIES.length * VALUES.length,
+    };
+
+    renderBoard();
+    updateScore();
+}
+
+function renderBoard() {
+    const boardEl = document.getElementById('board');
+    boardEl.innerHTML = '';
+
+    // Category headers
+    CATEGORIES.forEach(cat => {
+        const header = document.createElement('div');
+        header.className = 'category-header';
+        header.textContent = cat;
+        boardEl.appendChild(header);
+    });
+
+    // Value rows
+    VALUES.forEach((val, rowIdx) => {
+        CATEGORIES.forEach(cat => {
+            const cell = document.createElement('div');
+            const q = gameState.board[cat][rowIdx];
+            cell.className = 'cell' + (q.used ? ' used' : '');
+            cell.textContent = q.used ? '' : '$' + val;
+            cell.dataset.cat = cat;
+            cell.dataset.row = rowIdx;
+            if (!q.used) {
+                cell.addEventListener('click', () => selectQuestion(cat, rowIdx));
+            }
+            boardEl.appendChild(cell);
+        });
+    });
+}
+
+function updateScore() {
+    document.getElementById('scoreDisplay').textContent = '$' + gameState.score;
+}
+
+// ============== QUESTION FLOW ==============
+let currentQuestion = null;
+let currentWager = 0;
+let timerInterval = null;
+let timeLeft = 30;
+
+function selectQuestion(cat, rowIdx) {
+    const q = gameState.board[cat][rowIdx];
+    if (q.used) return;
+
+    currentQuestion = q;
+    currentWager = q.value;
+
+    if (q.dailyDouble) {
+        showDailyDouble(cat, rowIdx);
+    } else {
+        showQuestion(cat, rowIdx);
+    }
+}
+
+function showDailyDouble() {
+    const overlay = document.getElementById('dailyDoubleOverlay');
+    const input = document.getElementById('wagerInput');
+    const maxWager = Math.max(1000, gameState.score);
+    input.max = maxWager;
+    input.value = Math.min(500, maxWager);
+    document.getElementById('wagerError').textContent = '';
+    overlay.classList.add('show');
+    input.focus();
+}
+
+function submitWager() {
+    const input = document.getElementById('wagerInput');
+    const wager = parseInt(input.value);
+    const maxWager = Math.max(1000, gameState.score);
+
+    if (isNaN(wager) || wager < 0) {
+        document.getElementById('wagerError').textContent = 'Enter a valid amount';
+        return;
+    }
+    if (wager > maxWager) {
+        document.getElementById('wagerError').textContent = 'Max wager: $' + maxWager;
+        return;
+    }
+
+    currentWager = wager;
+    document.getElementById('dailyDoubleOverlay').classList.remove('show');
+    showQuestion();
+}
+
+function showQuestion() {
+    const q = currentQuestion;
+    const overlay = document.getElementById('questionOverlay');
+
+    document.getElementById('qCategory').textContent = q.cat;
+    document.getElementById('qValue').textContent = '$' + currentWager + (q.dailyDouble ? ' (DAILY DOUBLE)' : '');
+    document.getElementById('qText').textContent = q.q;
+    document.getElementById('qResult').textContent = '';
+
+    const answersEl = document.getElementById('qAnswers');
+    answersEl.innerHTML = '';
+
+    // Shuffle answers
+    const correctAnswer = q.options[q.correct];
+    const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+    const newCorrectIdx = shuffled.indexOf(correctAnswer);
+
+    shuffled.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'answer-btn';
+        btn.textContent = String.fromCharCode(65 + i) + ') ' + opt;
+        btn.addEventListener('click', () => handleAnswer(i, newCorrectIdx, btn, answersEl));
+        answersEl.appendChild(btn);
+    });
+
+    // Timer
+    timeLeft = 30;
+    const timerEl = document.getElementById('qTimer');
+    timerEl.textContent = timeLeft;
+    timerEl.classList.remove('urgent');
+
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        timerEl.textContent = timeLeft;
+        if (timeLeft <= 10) timerEl.classList.add('urgent');
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            handleTimeout(answersEl, newCorrectIdx);
+        }
+    }, 1000);
+
+    overlay.classList.add('show');
+}
+
+function handleAnswer(selected, correct, btn, container) {
+    clearInterval(timerInterval);
+    const buttons = container.querySelectorAll('.answer-btn');
+    buttons.forEach(b => b.style.pointerEvents = 'none');
+
+    const resultEl = document.getElementById('qResult');
+
+    if (selected === correct) {
+        btn.classList.add('correct');
+        gameState.score += currentWager;
+        gameState.correct++;
+        resultEl.textContent = 'Correct! +$' + currentWager;
+        resultEl.style.color = '#4CAF50';
+    } else {
+        btn.classList.add('wrong');
+        buttons[correct].classList.add('correct');
+        gameState.score -= currentWager;
+        gameState.wrong++;
+        resultEl.textContent = 'Wrong! -$' + currentWager;
+        resultEl.style.color = '#FF4444';
+    }
+
+    gameState.totalAnswered++;
+    markUsed();
+
+    setTimeout(() => {
+        document.getElementById('questionOverlay').classList.remove('show');
+        updateScore();
+        renderBoard();
+        checkGameEnd();
+    }, 2000);
+}
+
+function handleTimeout(container, correctIdx) {
+    const buttons = container.querySelectorAll('.answer-btn');
+    buttons.forEach(b => b.style.pointerEvents = 'none');
+    buttons[correctIdx].classList.add('correct');
+
+    const resultEl = document.getElementById('qResult');
+    gameState.score -= currentWager;
+    gameState.wrong++;
+    gameState.totalAnswered++;
+    resultEl.textContent = "Time's up! -$" + currentWager;
+    resultEl.style.color = '#FF4444';
+
+    markUsed();
+
+    setTimeout(() => {
+        document.getElementById('questionOverlay').classList.remove('show');
+        updateScore();
+        renderBoard();
+        checkGameEnd();
+    }, 2000);
+}
+
+function markUsed() {
+    // Find and mark the question
+    for (const cat of CATEGORIES) {
+        for (const q of gameState.board[cat]) {
+            if (q === currentQuestion) {
+                q.used = true;
+                gameState.cellsRemaining--;
+                return;
+            }
+        }
+    }
+}
+
+function checkGameEnd() {
+    if (gameState.cellsRemaining <= 0) {
+        endGame();
+    }
+}
+
+function endGame() {
+    const pct = gameState.totalAnswered > 0 ? Math.round((gameState.correct / gameState.totalAnswered) * 100) : 0;
+    document.getElementById('endStats').innerHTML =
+        'Score: $' + gameState.score + '<br>' +
+        'Correct: ' + gameState.correct + '/' + gameState.totalAnswered + ' (' + pct + '%)<br>' +
+        'Wrong: ' + gameState.wrong;
+    document.getElementById('endScreen').classList.add('show');
+}
+
+// Handle wager input enter key
+document.getElementById('wagerInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitWager();
+});
+</script>
+</body>
+</html>
